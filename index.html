@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Suivi des heures – Poseurs</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f2f2f7;color:#1c1c1e;min-height:100vh}
+  input,select,textarea{font-family:inherit;font-size:16px;padding:10px 12px;border:1px solid #d1d1d6;border-radius:10px;width:100%;background:#fff;color:#1c1c1e;outline:none}
+  input:focus{border-color:#378ADD;box-shadow:0 0 0 3px rgba(55,138,221,.15)}
+  button{font-family:inherit;cursor:pointer}
+  .page{display:none;flex-direction:column;min-height:100vh}
+  .page.active{display:flex}
+  .header{background:#fff;border-bottom:0.5px solid #e0e0e5;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10}
+  .header-title{font-size:17px;font-weight:600}
+  .header-sub{font-size:12px;color:#8e8e93;margin-top:1px}
+  .back-btn{background:none;border:none;font-size:22px;color:#8e8e93;padding:0 4px;line-height:1}
+  .content{padding:16px;flex:1;padding-bottom:80px}
+  .card{background:#fff;border-radius:14px;border:0.5px solid #e0e0e5;padding:16px;margin-bottom:12px}
+  .label{font-size:12px;color:#8e8e93;margin-bottom:5px;display:block;font-weight:500}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+  .field{margin-bottom:12px}
+  .save-btn{width:100%;padding:14px;background:#1D9E75;color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:600;margin-top:4px;transition:opacity .2s}
+  .save-btn:active{opacity:.8}
+  .tech-btn{display:flex;align-items:center;justify-content:space-between;width:100%;background:#fff;border:0.5px solid #e0e0e5;border-radius:14px;padding:14px 16px;margin-bottom:10px;text-align:left}
+  .tech-btn:active{background:#f7f7f7}
+  .avatar{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;flex-shrink:0}
+  .badge{display:inline-block;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap}
+  .badge.ok{background:#E1F5EE;color:#085041}
+  .badge.nok{background:#FCEBEB;color:#A32D2D}
+  .tab-bar{display:flex;background:#e5e5ea;border-radius:10px;padding:3px;margin-bottom:16px}
+  .tab-btn{flex:1;padding:8px 0;border:none;background:transparent;border-radius:8px;font-size:13px;font-weight:500;color:#8e8e93;transition:all .2s}
+  .tab-btn.active{background:#fff;color:#1c1c1e;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .progress-bar{height:6px;background:#e0e0e5;border-radius:3px;overflow:hidden;margin:6px 0 4px}
+  .progress-fill{height:100%;border-radius:3px;transition:width .4s}
+  .stat-box{background:#f7f7f7;border-radius:10px;padding:12px 14px;margin-top:12px}
+  .day-row{background:#fff;border-radius:12px;border:0.5px solid #e0e0e5;padding:14px;margin-bottom:8px}
+  .day-row.today{border-left:3px solid #1D9E75}
+  .week-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .nav-btn{background:none;border:none;font-size:22px;color:#378ADD;padding:4px 10px}
+  .export-info{background:#f7f7f7;border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px}
+  .pdf-btn{width:100%;padding:13px;border:1px solid #d1d1d6;border-radius:12px;background:#fff;font-size:14px;font-weight:500;color:#1c1c1e}
+  .pdf-btn:active{background:#f7f7f7}
+  .hint{font-size:11px;color:#aeaeb2;margin-top:8px;line-height:1.5}
+  .summary-card{background:#fff;border-radius:14px;border:0.5px solid #e0e0e5;padding:14px 16px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+  .no-data{font-size:13px;color:#aeaeb2;font-style:italic}
+  #saved-msg{display:none;color:#1D9E75;font-size:13px;font-weight:500;margin-top:6px;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- PAGE ACCUEIL -->
+<div class="page active" id="page-home">
+  <div class="header">
+    <div>
+      <div class="header-title">Suivi des heures</div>
+      <div class="header-sub">Sélectionnez votre nom</div>
+    </div>
+  </div>
+  <div class="content" id="tech-list"></div>
+</div>
+
+<!-- PAGE TECHNICIEN -->
+<div class="page" id="page-tech">
+  <div class="header">
+    <button class="back-btn" onclick="goHome()">←</button>
+    <div id="tech-avatar" class="avatar"></div>
+    <div>
+      <div class="header-title" id="tech-name-title"></div>
+      <div class="header-sub" id="tech-week-sub"></div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('saisie',this)">Saisie</button>
+      <button class="tab-btn" onclick="switchTab('semaine',this)">Semaine</button>
+      <button class="tab-btn" onclick="switchTab('export',this)">Export</button>
+    </div>
+
+    <!-- SAISIE -->
+    <div id="tab-saisie">
+      <div class="card">
+        <div class="field">
+          <label class="label">Date</label>
+          <input type="date" id="input-date" onchange="onDateChange()">
+        </div>
+        <div class="field">
+          <label class="label">Référence chantier</label>
+          <input type="text" id="input-chantier" placeholder="Ex: CH-2024-042">
+        </div>
+        <div class="row2">
+          <div>
+            <label class="label">Arrivée</label>
+            <input type="time" id="input-start" oninput="updateDuration()">
+          </div>
+          <div>
+            <label class="label">Départ</label>
+            <input type="time" id="input-end" oninput="updateDuration()">
+          </div>
+        </div>
+        <div id="duration-box" style="display:none" class="stat-box">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:13px;color:#8e8e93">Durée calculée</span>
+            <span style="font-size:20px;font-weight:600" id="duration-val"></span>
+          </div>
+        </div>
+        <button class="save-btn" onclick="saveEntry()">Enregistrer</button>
+        <div id="saved-msg">✓ Enregistré</div>
+        <div class="stat-box" style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-size:13px;color:#8e8e93">Semaine glissante (7j)</span>
+            <span style="font-size:13px;font-weight:600" id="rolling-label"></span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" id="rolling-bar"></div></div>
+          <div style="font-size:12px;text-align:right" id="rolling-diff"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SEMAINE -->
+    <div id="tab-semaine" style="display:none">
+      <div class="week-nav">
+        <button class="nav-btn" onclick="changeWeek(-1)">←</button>
+        <span style="font-size:13px;font-weight:500;color:#8e8e93" id="week-label"></span>
+        <button class="nav-btn" onclick="changeWeek(1)">→</button>
+      </div>
+      <div class="summary-card">
+        <div>
+          <div style="font-size:12px;color:#8e8e93">Total semaine</div>
+          <div style="font-size:26px;font-weight:600" id="week-total"></div>
+        </div>
+        <div id="week-badge"></div>
+      </div>
+      <div id="week-days"></div>
+    </div>
+
+    <!-- EXPORT -->
+    <div id="tab-export" style="display:none">
+      <div class="card">
+        <div style="font-size:15px;font-weight:600;margin-bottom:12px">Exporter un rapport</div>
+        <div class="field">
+          <label class="label">Semaine à exporter (choisir n'importe quel jour)</label>
+          <input type="date" id="export-date" onchange="updateExportPreview()">
+        </div>
+        <div class="export-info" id="export-preview"></div>
+        <button class="pdf-btn" onclick="generateReport()">Télécharger le rapport</button>
+        <p class="hint">Un fichier HTML s'ouvre. Sur téléphone : partager → Imprimer → Enregistrer en PDF. Sur PC : Fichier → Imprimer → Enregistrer en PDF.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TECHNICIANS = ["Ian","Jimmy","Aren","Rudy","Michel","Cédric"];
+const TARGET = 35;
+const COLORS = [
+  {bg:"#EEEDFE",fg:"#3C3489"},{bg:"#E1F5EE",fg:"#085041"},
+  {bg:"#FAECE7",fg:"#993C1D"},{bg:"#E6F1FB",fg:"#0C447C"},
+  {bg:"#FAEEDA",fg:"#633806"},{bg:"#FBEAF0",fg:"#72243E"}
+];
+const KEY = "suivi_heures_v2";
+let currentTech = null;
+let currentWeekStart = null;
+let db = {};
+
+function load(){ try{ const r=localStorage.getItem(KEY); db=r?JSON.parse(r):{}; }catch{db={};} }
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(db)); }catch{} }
+load();
+
+function pad(n){ return String(n).padStart(2,"0"); }
+function todayStr(){ const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function fmtDate(s){ const [y,m,d]=s.split("-"); return `${d}/${m}/${y}`; }
+function calcH(s,e){
+  if(!s||!e)return 0;
+  const[sh,sm]=s.split(":").map(Number);
+  const[eh,em]=e.split(":").map(Number);
+  const d=(eh*60+em)-(sh*60+sm);
+  return d>0?d/60:0;
+}
+function getWeekStart(str){
+  const d=new Date(str);
+  const day=d.getDay()===0?6:d.getDay()-1;
+  d.setDate(d.getDate()-day);
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+function getWeekDays(ws){
+  const days=[];
+  for(let i=0;i<7;i++){
+    const d=new Date(ws);
+    d.setDate(d.getDate()+i);
+    days.push(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`);
+  }
+  return days;
+}
+function getLast7(){
+  const days=[];
+  for(let i=6;i>=0;i--){
+    const d=new Date();
+    d.setDate(d.getDate()-i);
+    days.push(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`);
+  }
+  return days;
+}
+function totalHours(tech,days){
+  return days.reduce((s,d)=>s+(db[tech]?.[d]?.hours||0),0);
+}
+
+// ── HOME ──
+function renderHome(){
+  const list=document.getElementById("tech-list");
+  list.innerHTML="";
+  TECHNICIANS.forEach((name,i)=>{
+    const tot=totalHours(name,getLast7());
+    const ok=tot>=TARGET;
+    const c=COLORS[i%COLORS.length];
+    const btn=document.createElement("button");
+    btn.className="tech-btn";
+    btn.innerHTML=`
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="avatar" style="background:${c.bg};color:${c.fg}">${name.slice(0,2).toUpperCase()}</div>
+        <div>
+          <div style="font-size:16px;font-weight:600">${name}</div>
+          <div style="font-size:12px;color:#8e8e93">${tot.toFixed(1)}h cette semaine</div>
+        </div>
+      </div>
+      <span class="badge ${ok?"ok":"nok"}">${ok?"35h ✓":`${(TARGET-tot).toFixed(1)}h rest.`}</span>
+    `;
+    btn.onclick=()=>openTech(name,i);
+    list.appendChild(btn);
+  });
+}
+
+function openTech(name,idx){
+  currentTech=name;
+  currentWeekStart=getWeekStart(todayStr());
+  const c=COLORS[idx%COLORS.length];
+  document.getElementById("tech-avatar").style.background=c.bg;
+  document.getElementById("tech-avatar").style.color=c.fg;
+  document.getElementById("tech-avatar").textContent=name.slice(0,2).toUpperCase();
+  document.getElementById("tech-name-title").textContent=name;
+  document.getElementById("page-home").classList.remove("active");
+  document.getElementById("page-tech").classList.add("active");
+  const today=todayStr();
+  document.getElementById("input-date").value=today;
+  document.getElementById("input-date").max=today;
+  document.getElementById("export-date").value=today;
+  loadEntry(today);
+  refreshRolling();
+  switchTab("saisie",document.querySelector(".tab-btn.active")||document.querySelector(".tab-btn"));
+  updateExportPreview();
+}
+
+function goHome(){
+  document.getElementById("page-tech").classList.remove("active");
+  document.getElementById("page-home").classList.add("active");
+  renderHome();
+}
+
+// ── TABS ──
+function switchTab(name,el){
+  ["saisie","semaine","export"].forEach(t=>{
+    document.getElementById("tab-"+t).style.display=t===name?"block":"none";
+  });
+  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+  if(el)el.classList.add("active");
+  if(name==="semaine") renderWeek();
+}
+
+// ── SAISIE ──
+function loadEntry(dateStr){
+  const e=db[currentTech]?.[dateStr]||{};
+  document.getElementById("input-chantier").value=e.chantier||"";
+  document.getElementById("input-start").value=e.start||"";
+  document.getElementById("input-end").value=e.end||"";
+  document.getElementById("saved-msg").style.display="none";
+  updateDuration();
+}
+function onDateChange(){
+  loadEntry(document.getElementById("input-date").value);
+}
+function updateDuration(){
+  const s=document.getElementById("input-start").value;
+  const e=document.getElementById("input-end").value;
+  const h=calcH(s,e);
+  const box=document.getElementById("duration-box");
+  if(s&&e&&h>0){ box.style.display="block"; document.getElementById("duration-val").textContent=h.toFixed(2)+"h"; }
+  else{ box.style.display="none"; }
+}
+function saveEntry(){
+  const date=document.getElementById("input-date").value;
+  const start=document.getElementById("input-start").value;
+  const end=document.getElementById("input-end").value;
+  const chantier=document.getElementById("input-chantier").value.trim();
+  const hours=calcH(start,end);
+  if(!db[currentTech])db[currentTech]={};
+  db[currentTech][date]={start,end,chantier,hours};
+  save();
+  const msg=document.getElementById("saved-msg");
+  msg.style.display="block";
+  setTimeout(()=>msg.style.display="none",2000);
+  refreshRolling();
+  document.getElementById("tech-week-sub").textContent=totalHours(currentTech,getLast7()).toFixed(1)+"h / "+TARGET+"h cette semaine";
+}
+function refreshRolling(){
+  const tot=totalHours(currentTech,getLast7());
+  const pct=Math.min((tot/TARGET)*100,100);
+  document.getElementById("rolling-label").textContent=tot.toFixed(1)+"h / "+TARGET+"h";
+  const bar=document.getElementById("rolling-bar");
+  bar.style.width=pct+"%";
+  bar.style.background=tot>=TARGET?"#1D9E75":"#378ADD";
+  const diff=tot-TARGET;
+  const el=document.getElementById("rolling-diff");
+  el.style.color=diff>=0?"#085041":"#A32D2D";
+  el.textContent=diff>=0?`+${diff.toFixed(1)}h au-dessus de l'objectif`:`${Math.abs(diff).toFixed(1)}h restantes`;
+}
+
+// ── SEMAINE ──
+function changeWeek(dir){
+  const d=new Date(currentWeekStart);
+  d.setDate(d.getDate()+dir*7);
+  currentWeekStart=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  renderWeek();
+}
+function renderWeek(){
+  const days=getWeekDays(currentWeekStart);
+  const end=days[6];
+  document.getElementById("week-label").textContent=`Sem. ${fmtDate(currentWeekStart)} → ${fmtDate(end)}`;
+  const tot=totalHours(currentTech,days);
+  document.getElementById("week-total").textContent=tot.toFixed(1)+"h";
+  const ok=tot>=TARGET;
+  document.getElementById("week-badge").innerHTML=`<span class="badge ${ok?"ok":"nok"}">${ok?"Objectif atteint":`${(TARGET-tot).toFixed(1)}h restantes`}</span>`;
+  const today=todayStr();
+  const container=document.getElementById("week-days");
+  container.innerHTML="";
+  days.forEach(d=>{
+    const e=db[currentTech]?.[d];
+    const h=e?.hours||0;
+    const isToday=d===today;
+    const div=document.createElement("div");
+    div.className="day-row"+(isToday?" today":"");
+    div.innerHTML=`
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div style="font-size:14px;font-weight:600">${fmtDate(d)}${isToday?" · Aujourd'hui":""}</div>
+          ${e?.chantier?`<div style="font-size:12px;color:#8e8e93;margin-top:2px">Chantier : ${e.chantier}</div>`:""}
+          ${e?.start?`<div style="font-size:12px;color:#8e8e93">${e.start} → ${e.end}</div>`:""}
+          ${!e?`<div class="no-data">Non renseigné</div>`:""}
+        </div>
+        <div style="font-size:20px;font-weight:600;color:${h>0?"#1c1c1e":"#aeaeb2"}">${h>0?h.toFixed(2)+"h":"-"}</div>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+// ── EXPORT ──
+function updateExportPreview(){
+  const raw=document.getElementById("export-date").value;
+  if(!raw)return;
+  const ws=getWeekStart(raw);
+  const days=getWeekDays(ws);
+  const tot=totalHours(currentTech,days);
+  const diff=tot-TARGET;
+  const filled=days.filter(d=>db[currentTech]?.[d]).length;
+  document.getElementById("export-preview").innerHTML=`
+    <strong>${currentTech}</strong> – Semaine du ${fmtDate(ws)} au ${fmtDate(days[6])}<br>
+    Total : ${tot.toFixed(2)}h / ${TARGET}h (${diff>=0?"+":""}${diff.toFixed(2)}h)<br>
+    ${filled} jour(s) renseigné(s) sur 7
+  `;
+}
+function generateReport(){
+  const raw=document.getElementById("export-date").value||todayStr();
+  const ws=getWeekStart(raw);
+  const days=getWeekDays(ws);
+  const tot=totalHours(currentTech,days);
+  const diff=tot-TARGET;
+  const rows=days.map(d=>{
+    const e=db[currentTech]?.[d];
+    return `<tr><td>${fmtDate(d)}</td><td>${e?.start||"-"}</td><td>${e?.end||"-"}</td><td>${e?.chantier||"-"}</td><td>${e?.hours?e.hours.toFixed(2)+"h":"0.00h"}</td></tr>`;
+  }).join("");
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rapport ${currentTech}</title>
+<style>
+body{font-family:Arial,sans-serif;margin:40px 32px;color:#222}
+h1{font-size:22px;margin-bottom:4px}p{color:#666;font-size:13px;margin:3px 0}
+table{width:100%;border-collapse:collapse;margin-top:24px;font-size:13px}
+th{background:#f0f0f0;padding:10px 8px;text-align:left;border-bottom:2px solid #ccc}
+td{padding:9px 8px;border-bottom:1px solid #eee}
+.total td{background:#f7f7f7;font-weight:bold}
+footer{margin-top:32px;font-size:11px;color:#999}
+.status{display:inline-block;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:bold;background:${tot>=TARGET?"#E1F5EE":"#FCEBEB"};color:${tot>=TARGET?"#085041":"#A32D2D"}}
+</style></head><body>
+<h1>Rapport hebdomadaire</h1>
+<p><strong>Technicien :</strong> ${currentTech}</p>
+<p><strong>Semaine du</strong> ${fmtDate(ws)} <strong>au</strong> ${fmtDate(days[6])}</p>
+<p><strong>Généré le</strong> ${fmtDate(todayStr())}</p>
+<p style="margin-top:8px"><span class="status">${tot>=TARGET?"Objectif atteint ✓":"Objectif non atteint"}</span></p>
+<table>
+<thead><tr><th>Date</th><th>Arrivée</th><th>Départ</th><th>Chantier</th><th>Heures</th></tr></thead>
+<tbody>
+${rows}
+<tr class="total"><td colspan="4">Total semaine</td><td>${tot.toFixed(2)}h / ${TARGET}h &nbsp;(${diff>=0?"+":""}${diff.toFixed(2)}h)</td></tr>
+</tbody></table>
+<footer>Document généré automatiquement – Application Suivi des heures poseurs</footer>
+</body></html>`;
+  const blob=new Blob([html],{type:"text/html"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=`rapport_${currentTech}_semaine_${ws}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── INIT ──
+renderHome();
+</script>
+</body>
+</html>
